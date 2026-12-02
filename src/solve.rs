@@ -775,6 +775,12 @@ impl Solver {
                     ("slog", true, false) => self.invert(a, &two("ssrt", b.clone(), c)),
                     ("ssrt", true, false) => self.invert(a, &two("tet", c, b.clone())),
                     ("ssrt", false, true) => self.invert(b, &two("slog", c, a.clone())),
+                    ("pen", false, true) => self.invert(b, &two("plog", a.clone(), c)),
+                    ("pen", true, false) => self.invert(a, &two("proot", c, b.clone())),
+                    ("plog", false, true) => self.invert(b, &two("pen", a.clone(), c)),
+                    ("plog", true, false) => self.invert(a, &two("proot", b.clone(), c)),
+                    ("proot", true, false) => self.invert(a, &two("pen", c, b.clone())),
+                    ("proot", false, true) => self.invert(b, &two("plog", c, a.clone())),
                     ("lambertw", false, true) => {
                         self.invert(b, &mul(vec![c.clone(), pow(Expr::e(), c)]))
                     }

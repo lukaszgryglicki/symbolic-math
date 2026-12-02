@@ -286,6 +286,7 @@ tables!(
     round_9_guards,
     round_9_matrices,
     round_9_lists,
+    pentation_and_zeration,
 );
 
 /// Whether `name(` or `name[` stands in a text, as the call of that function and of no longer

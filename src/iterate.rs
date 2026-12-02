@@ -270,6 +270,14 @@ fn by_kind(f: &Expr, x: &str, t: &Expr) -> Option<Expr> {
             add(vec![mul(vec![entry(&c, false), xs]), entry(&d, true)]),
         ));
     }
+    // B^^x: pentation to the base B
+    if let Some(args) = f.fn_args("tet")
+        && args[1] == xs
+        && free(&args[0])
+    {
+        let height = add(vec![func("plog", vec![args[0].clone(), xs]), t.clone()]);
+        return Some(func("pen", vec![args[0].clone(), height]));
+    }
     // C B^x: tetration to the base B^C in the variable x/C
     let rate = simplify(&div(diff::diff(f, x), f.clone()));
     if free(&rate) && !rate.is_zero() {
@@ -298,7 +306,13 @@ pub fn symbolic(f: &Expr, x: &str, t: &Expr) -> Option<Expr> {
         return Some(f);
     }
     // tetration is left as it is: its values come from the external program
-    let tidy = |e: Expr| if e.has_fn("tet") { e } else { simplify(&e) };
+    let tidy = |e: Expr| {
+        if e.has_fn("tet") || e.has_fn("pen") {
+            e
+        } else {
+            simplify(&e)
+        }
+    };
     let mut inverse = None;
     let mut closed = by_kind(&f, x, t).map(tidy);
     if closed.is_none() {

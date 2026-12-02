@@ -1780,6 +1780,9 @@ const ITERATES: &[(&str, &str)] = &[
     (r"iterate(e^x, x, 2)", r"e^(e^x)"),
     (r"iterate(e^x, x, 1/2)", r"e^^(slog(e, x) + 1/2)"),
     (r"iterate(2^x, x, 1/2)", r"2^^(slog(2, x) + 1/2)"),
+    (r"iterate(2^^x, x, 1/2)", r"2^^^(plog(2, x) + 1/2)"),
+    (r"iterate(2^^x, x, 2)", r"2^^(2^^x)"),
+    (r"iterate(e^^x, x, i)", r"e^^^(plog(e, x) + i)"),
     (r"iterate(ln(x), x, 1/2)", r"e^^(slog(e, x) - 1/2)"),
     (r"iterate(x^3, x, i)", r"x^(3^i)"),
     (r"iterate(2x, x, i)", r"2^i*x"),
@@ -2427,7 +2430,7 @@ mod tetration {
         (text(&out.stdout), text(&out.stderr), out.status.success())
     }
 
-    const ANSWERS: &str = "#!/bin/sh\necho \"$SILENT $*\" >> \"$0.log\"\ncase \"$2\" in\n--slog) echo 3.5; echo 0;;\n--sroot) echo 1.75; echo 0;;\n*) echo 1.25; echo 0.5;;\nesac\n";
+    const ANSWERS: &str = "#!/bin/sh\necho \"$SILENT $*\" >> \"$0.log\"\ncase \"$2\" in\n--slog) echo 3.5; echo 0;;\n--sroot) echo 1.75; echo 0;;\n--pen) echo 2.25; echo -0.75;;\n--plog) echo 4.5; echo 0;;\n--proot) echo 1.5; echo 0;;\n*) echo 1.25; echo 0.5;;\nesac\n";
 
     #[test]
     fn runs_tet_for_heights_that_are_not_whole() {
@@ -2477,6 +2480,60 @@ mod tetration {
     }
 
     #[test]
+    fn runs_tet_for_pentations_that_are_no_towers() {
+        let dir = stand_in("pentation", ANSWERS);
+        assert_eq!(run_with_path(&dir, "2^^^0.5").0, "2.25 - 0.75i");
+        assert_eq!(
+            run_with_path(&dir, "pen(2, 1/2)").0,
+            "2^^^(1/2)|  ~ 2.25 - 0.75i"
+        );
+        assert_eq!(
+            run_with_path(&dir, "plog(2, 100)").0,
+            "plog(2, 100)|  ~ 4.5"
+        );
+        assert_eq!(run_with_path(&dir, "proot(100, 2.5)").0, "1.5");
+        assert_eq!(
+            run_with_path(&dir, "2^^^x = 100").0,
+            "x = plog(2, 100)|  ~ 4.5"
+        );
+        assert_eq!(
+            run_with_path(&dir, "x^^^(5/2) = 100").0,
+            "x = proot(100, 5/2)|  ~ 1.5"
+        );
+        // half a step of a tetration is a pentation: its height, then its value
+        assert_eq!(
+            run_with_path(&dir, "iterate(2^^x, x, 1/2, 3)").0,
+            "2^^^(1/2 + plog(2, 3))|  ~ 2.25 - 0.75i"
+        );
+        let log = std::fs::read_to_string(dir.join("tet.log")).unwrap();
+        let calls: Vec<&str> = log.lines().collect();
+        // SILENT=1, -q, the mode, the digits, then the two numbers as real and imaginary parts
+        for (mode, numbers) in [
+            ("--pen", " 2 0 0.5 0"),
+            ("--plog", " 2 0 100 0"),
+            ("--proot", " 100 0 2.5 0"),
+            ("--plog", " 2 0 3 0"),
+            ("--pen", " 2 0 5 0"),
+        ] {
+            let start = format!("1 -q {mode} ");
+            assert!(
+                calls
+                    .iter()
+                    .any(|c| c.starts_with(&start) && c.ends_with(numbers)),
+                "{mode}{numbers}: {log}"
+            );
+        }
+        // (the tetration of a whole height is no run, and no other mode is asked)
+        assert!(
+            calls
+                .iter()
+                .all(|c| ["--pen", "--plog", "--proot"].contains(&c.split(' ').nth(2).unwrap())),
+            "{log}"
+        );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn whole_heights_need_no_tet() {
         let dir = stand_in("unused", "#!/bin/sh\nexit 7\n");
         assert_eq!(run_with_path(&dir, "2^^4").0, "65536");
@@ -2484,6 +2541,16 @@ mod tetration {
         assert_eq!(run_with_path(&dir, "x^^2 = 27").0, "x = 3");
         assert_eq!(run_with_path(&dir, "slog(2, 65536)").0, "4");
         assert_eq!(run_with_path(&dir, "ssrt(256, 2)").0, "4");
+        // a pentation of a whole height is a tower of tetrations
+        assert_eq!(run_with_path(&dir, "2^^^3").0, "65536");
+        assert_eq!(run_with_path(&dir, "3^^^2").0, "7625597484987");
+        assert_eq!(run_with_path(&dir, "2^^^x = 65536").0, "x = 3");
+        assert_eq!(run_with_path(&dir, "x^^^3 = 65536").0, "x = 2");
+        assert_eq!(run_with_path(&dir, "plog(2, 65536)").0, "3");
+        assert_eq!(run_with_path(&dir, "proot(7625597484987, 2)").0, "3");
+        // and zeration is the successor
+        assert_eq!(run_with_path(&dir, "2∘3").0, "4");
+        assert_eq!(run_with_path(&dir, "lzer(3, 3, 2)").0, "4");
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -2648,6 +2715,27 @@ mod tetration {
         let (out, err, ok) = run(&["2^^x = 100"]);
         assert!(
             ok && out.starts_with("x = slog(2, 100)|  ~ 3.49090471067046825666007243"),
+            "stdout `{out}`, stderr `{err}`"
+        );
+        // pentation, where the installed tet has it
+        let help = Command::new("tet").arg("--help").output();
+        if !help.is_ok_and(|h| String::from_utf8_lossy(&h.stdout).contains("--pen")) {
+            eprintln!("the installed tet has no pentation: skipped");
+            return;
+        }
+        let (out, err, ok) = run(&["2^^^0.5"]);
+        assert!(
+            ok && out.starts_with("1.47488043856825875929736569"),
+            "stdout `{out}`, stderr `{err}`"
+        );
+        let (out, err, ok) = run(&["2^^^x = 5"]);
+        assert!(
+            ok && out.starts_with("x = plog(2, 5)|  ~ 2.19405595944819977638896973"),
+            "stdout `{out}`, stderr `{err}`"
+        );
+        let (out, err, ok) = run(&["iterate(e^^x, x, 1/2, 1)"]);
+        assert!(
+            ok && out.starts_with("e^^^(1/2)|  ~ 1.63232474043606311847619515"),
             "stdout `{out}`, stderr `{err}`"
         );
     }

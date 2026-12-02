@@ -148,6 +148,13 @@
 	tet()	error: tet takes 2 argument(s), 0 given
 	slog()	error: slog takes 2 argument(s), 0 given
 	ssrt()	error: ssrt takes 2 argument(s), 0 given
+	pen()	error: pen takes 2 argument(s), 0 given
+	plog()	error: plog takes 2 argument(s), 0 given
+	proot()	error: proot takes 2 argument(s), 0 given
+	zer()	error: zer takes 2 argument(s), 0 given
+	zlog()	error: zlog takes 2 argument(s), 0 given
+	lzer()	error: lzer takes 3 argument(s), 0 given
+	lzinv()	error: lzinv takes 3 argument(s), 0 given
 	simplify()	error: simplify takes 1 argument(s), 0 given
 	expand()	error: expand takes 1 argument(s), 0 given
 	factor()	error: factor takes 1 argument(s), 0 given

@@ -31,7 +31,9 @@ x = 4
 
 Tetration (`^^`, `tet`) and its inverses (`slog`, `ssrt`) are calculated by the external `tet`
 executable of [claude-tetration](https://github.com/lukaszgryglicki/claude-tetration) when the
-answer is not a plain tower of powers; see [Tetration](#tetration).
+answer is not a plain tower of powers; see [Tetration](#tetration). So are pentation (`^^^`,
+`pen`) and its inverses (`plog`, `proot`); zeration (`∘`, `zer`) is worked out here; see
+[Pentation and zeration](#pentation-and-zeration).
 
 ## Build and install
 
@@ -1235,8 +1237,9 @@ be a whole number, a fraction, negative or complex: `f[0]` is the identity, `f[1
 Closed forms exist for `a x + b`, `c x^p`, `(a x + b)/(c x + d)`, for the polynomials up to the
 degree 12 that a shift of `x` turns into a power or a Chebyshev polynomial (`x^2 - 2`,
 `4x^3 - 3x`, `x^3 + 3x`, `(x + 1)^3 - 1`, ...), and for `b^x`, where the iterate is tetration:
-`exp[1/2](x) = e^^(slog(e, x) + 1/2)`. A whole `t` is the map, or a formula for its inverse,
-again and again.
+`exp[1/2](x) = e^^(slog(e, x) + 1/2)`. One rank higher the iterate of the tetration `b^^x` is
+pentation: `iterate(2^^x, x, 1/2)` is `2^^^(plog(2, x) + 1/2)`. A whole `t` is the map, or a
+formula for its inverse, again and again.
 
 ```
 'iterate(2x+1, x, 1/2)'                   sqrt(2)*x - 1 + sqrt(2)
@@ -3272,14 +3275,96 @@ the width: the real part of z from -2 to 2; the height: the imaginary part of z 
 saved tetration.jxl: JPEG XL, 12 x 12 pixels, 4 frames, 16 a second, 8 bits, RGB + alpha of 1 bit, lossless, effort 10, 513 bytes
 ```
 
+## Pentation and zeration
+
+Addition, multiplication, the power and tetration are the ranks 1 to 4 of one sequence of
+operations, each built on the one before: `a*(b + 1) = a + a*b`, `a^(b + 1) = a*a^b`,
+`a^^(b + 1) = a^(a^^b)`. The program has the rank on either side of them as well.
+
+**Pentation** `b^^^h` or `pen(b, h)` is the rank 5, the tetration again and again:
+`b^^^0 = 1` and `b^^^(h + 1) = b^^(b^^^h)`, so `b^^^2 = b^^b` and `b^^^3 = b^^(b^^b)`.
+`plog(b, z)` is the height `h` with `b^^^h = z` and `proot(z, h)` the base `b`, as `slog` and
+`ssrt` are for tetration. Whole heights from -2 on are towers of tetrations and are worked out
+here (`2^^^3 = 2^^4 = 65536`; `2^^^4` is `2^^65536`, beyond every range of numbers). Every other
+value is asked of the `tet` program, run as `tet -q --pen|--plog|--proot <digits> <re> <im> <re>
+<im>`: it has them for real bases above 1 and any complex height, where pentation is the
+regular iteration of `b^^x` at its real fixed point between -2 and -1 (the value that `b^^^h`
+runs into as the height falls), and is an error with the words of `tet` for other bases.
+
+```
+$ symbolic-math '2^^^3' '2^^^x=65536' 'x^^^3=65536' 'plog(2, 65536)' '2^^^4'
+65536
+x = 3
+x = 2
+3
+2^^65536
+note: tet: integer tower at height 6: exponential overflow: result exceeds MPFR's exponent range
+$ symbolic-math 'e^^^0.5' '2^^^x=5' 'x^^^(1/2)=2'
+1.6323247404360631184761951553009
+x = plog(2, 5)
+  ~ 2.1940559594481997763889697364913
+x = proot(2, 1/2)
+  ~ 6.2765216844966405753581234658126
+$ symbolic-math -d 50 '2^^^2.5'
+8.9827642449847986370950301537592895438482051177172
+$ symbolic-math 'e^^^(-40)' 'plog(e, -5)' 'e^^^(0.5 + 0.5i)'
+e^^^(-40)
+  ~ -1.8503545290271814184834459502908
+plog(e, -5)
+  ~ -2.3359088656502803466115422516647 + 1.6838380783562994901187320358292i
+1.4668500150053992025853532428395 + 0.69297071583261048389044439015094i
+$ symbolic-math 'iterate(2^^x, x, 1/2)' 'iterate(2^^x, x, 1/2, 1)' 'iterate(e^^x, x, i, 1)'
+2^^^(plog(2, x) + 1/2)
+2^^^(1/2)
+  ~ 1.4748804385682587592973656901252
+e^^^i
+  ~ 0.85258864783372005393558262624929 + 0.93071665148061613020946277804276i
+```
+
+A part of a step of a tetration is a pentation, as a part of a step of `b^x` is a tetration:
+the `t`-th iterate of `b^^x` is `b^^^(plog(b, x) + t)`, for any `t`, a complex one too. A value
+of `--pen` or `--plog` takes `tet` about a second, a base (`--proot`) a quarter of a minute,
+and a drawing asks for one at each of its places.
+
+**Zeration** `a∘b` or `zer(a, b)` (also `hyp0`) is the rank 0, the operation before addition.
+The rule that builds each rank on the one before reads `a + (b + 1) = a∘(a + b)` there, so
+`a∘b = b + 1` for all complex numbers: the successor of the second operand, whatever the first
+is. Its one inverse is `zlog(a, c) = c - 1`, the `b` with `a∘b = c`; there is no second one,
+because `a∘b` does not depend on `a`. Both are written out when they are read.
+
+**Logarithmic zeration** `lzer(x, y, b) = log(b^x + b^y, b)` is another operation before
+addition and no rank of that sequence: addition distributes over it as multiplication does over
+addition, it is commutative and associative, and it has three operands, because every base `b`
+gives such an operation (`lzer(a, a, 2)` is `a + 1`, `lzer(a, a, sqrt(2))` is `a + 2`). Its
+inverse is `lzinv(x, y, b) = log(b^x - b^y, b)`, the `w` with `lzer(w, y, b) = x`.
+
+```
+$ symbolic-math '2∘3' 'a∘b' 'zlog(a, c)' 'a∘b = 7' '1∘2 + 3'
+4
+b + 1
+c - 1
+b = 6
+6
+$ symbolic-math 'lzer(x, y, b)' 'lzer(3, 3, 2)' 'lzer(2, 3, e)' 'lzinv(3, 4, 2)' 'lzer(x, 3, 2) = 5'
+ln(b^x + b^y)/ln(b)
+4
+ln(e^2 + e^3)
+  ~ 3.3132616875182228340489954949679
+3 + i*pi/ln(2)
+  ~ 3 + 4.5323601418271938096276829457167i
+x = 3 + ln(3)/ln(2) + 2i*k*pi/ln(2), k is an integer
+```
+
 ## Syntax
 
 - **Numbers**: `42`, `3.14`, `1e-3`, `0x1F`, `0b101`, `0o17`, `2+3i`, `¾`; in a base:
   `16#ff.8`, `2#0.(01)`, `1000#001#234`. Decimals are exact until a numeric value is needed.
 - **Texts**: `"walk.png"`, for the names of files and for numbers as they are written.
 - **Operators**: `+ - * /`, `^` (right to left: `2^3^2` is `2^9`), `^^` (binds tighter than
-  `^`), `!` and `!!` (factorials), `%` or `mod` (remainder), `'` (derivative: `f'`, `f''`), `°`
-  (degrees), `|x|` (absolute value), `±` or `+/-` (both values: `x = 3 +/- 1`).
+  `^`), `^^^` (tighter than `^^`: `2^^2^^^2` is `2^^(2^^^2)`), `∘` (zeration: looser than `+`,
+  left to right: `1∘2 + 3` is `1∘(2 + 3)`), `!` and `!!` (factorials), `%` or `mod`
+  (remainder), `'` (derivative: `f'`, `f''`), `°` (degrees), `|x|` (absolute value), `±` or
+  `+/-` (both values: `x = 3 +/- 1`).
 - **Multiplication** may be left out: `2x`, `2 pi r`, `(x+1)(x-1)`, `sin(x)cos(x)`. A single
   letter in front of a bracket multiplies (`x(x+1)`), a longer name must be a function.
 - **Relations**: `=`, `!=`, `<`, `<=`, `>`, `>=`; `x -> a` in `limit`, `0+` and `0-` for one side.
@@ -3292,8 +3377,8 @@ saved tetration.jxl: JPEG XL, 12 x 12 pixels, 4 frames, 16 a second, 8 bits, RGB
 - **Functions as arguments**: `x -> x^2`, `(a, b) -> a + b`, or a name like `sin`.
 - **Iterates**: `f[t](x)` is `f` applied `t` times.
 - **Unicode**: `π`, `∞`, `√2`, `∛x`, `x²`, `x₁`, `≤ ≥ ≠`, `× · ÷ −`, `∑ ∏ ∫ ∂ ∇`, `⌊x⌋ ⌈x⌉ ‖v‖`,
-  `↑↑` for `^^`, `∈` with `ℝ ℤ ℕ`, Greek letters (`α` is `alpha`). Every Unicode form has an ASCII
-  one.
+  `↑↑` for `^^`, `↑↑↑` for `^^^`, `∈` with `ℝ ℤ ℕ`, Greek letters (`α` is `alpha`). Every Unicode
+  form has an ASCII one (`zer(a, b)` for `a∘b`).
 
 ```
 'x² + 2x + 1 = 0'     x = -1 (multiplicity 2)
@@ -3320,7 +3405,7 @@ Names of constants are accepted in any letter case; a name in brackets is anothe
 - **Elementary**: `sqrt` (`√`), `cbrt` (`∛`), `root`, `sqr` (`square`), `pow` (`powc`, `powf`, `powi`, `powu`), `exp`, `exp2`, `expf`, `ln` (`㏑`), `log` (`㏒`), `log2` (`lb`), `log10` (`lg`), `sin`, `cos`, `tan` (`tg`), `cot` (`ctg`, `cotan`), `sec`, `csc` (`cosec`), `asin` (`arcsin`), `acos` (`arccos`), `atan` (`arctan`, `arctg`), `acot` (`arccot`, `arcctg`), `asec` (`arcsec`), `acsc` (`arccsc`), `atan2`, `sinh`, `cosh`, `tanh`, `coth`, `sech`, `csch`, `asinh` (`arcsinh`, `arsinh`), `acosh` (`arccosh`, `arcosh`), `atanh` (`arctanh`, `artanh`), `acoth` (`arccoth`, `arcoth`), `asech` (`arcsech`, `arsech`), `acsch` (`arccsch`, `arcsch`).
 - **Complex numbers**: `abs` (`mag`, `polar_r`, `radius`), `mod`, `norm` (`‖`), `abs2` (`mag2`, `norm_sqr`, `normsq`), `l1_norm` (`l1`, `manhattan`, `taxicab`), `arg` (`phase`, `polar_theta`, `theta`), `to_polar`, `re` (`real`, `ℜ`), `im` (`imag`, `ℑ`), `conj` (`conjugate`), `inv` (`recip`, `inverse`, `finv`), `sign` (`sgn`, `signum`), `cis`, `scale`, `unscale`, `fdiv`, `complex` (`new`), `rect` (`rectform`), `polar` (`from_polar`, `polarform`), `floor` (`⌊`), `ceil` (`ceiling`, `⌈`), `round`, `trunc` (`fix`), `frac` (`fract`), `minabs`, `maxabs`, `avg` (`mean`, `average`), `min`, `max`, `hypot`, `agm`, `is_nan` (`isnan`), `is_infinite` (`isinf`, `isinfinite`), `is_finite` (`isfinite`), `is_normal` (`isnormal`).
 - **Special functions**: `gamma` (`tgamma`, `Γ`), `lgamma` (`loggamma`, `lngamma`, `gammaln`), `factorial` (`fact`), `factorial2` (`doublefactorial`), `binomial` (`choose`), `beta`, `digamma` (`psi`, `ψ`), `polygamma`, `harmonic`, `zeta` (`hurwitzzeta`, `ζ`), `erf`, `erfc`, `erfi`, `ei`, `li` (`logint`), `li2` (`dilog`), `si` (`sinint`), `ci` (`cosint`), `shi` (`sinhint`), `chi` (`coshint`), `lambertw` (`w`, `productlog`), `uppergamma` (`gammainc`, `incgamma`, `igamma`), `lowergamma`, `gammaq` (`gammaregularized`), `gammap`, `expint` (`expintegrale`), `betainc`, `betaregularized`, `erfinv` (`inverseerf`), `erfcinv` (`inverseerfc`), `fresnels`, `fresnelc`, `sinc`, `besselj`, `bessely`, `besseli`, `besselk`, `hankel1` (`hankelh1`), `hankel2` (`hankelh2`), `sphericalbesselj`, `sphericalbessely`, `airyai`, `airybi`, `airyaiprime`, `airybiprime`, `struveh`, `struvel`, `hyp0f1` (`hypergeometric0f1`), `hyp1f1` (`hypergeometric1f1`, `kummerm`), `hyperu` (`hypergeometricu`, `kummeru`), `hyp2f1` (`hypergeometric2f1`), `hypergeometric` (`hypergeometricpfq`, `pfq`, `hypergeom`), `polylog`, `dirichleteta`, `elliptick` (`ellipk`), `elliptice` (`ellipe`), `ellipticf` (`ellipf`), `ellipticpi` (`ellippi`), `ellipticnome` (`nome`), `jacobisn`, `jacobicn`, `jacobidn`, `elliptictheta` (`jtheta`), `legendrep`, `legendreq`, `chebyshevt`, `chebyshevu`, `hermiteh` (`hermite`), `laguerrel` (`laguerre`), `gegenbauerc` (`gegenbauer`), `jacobip`, `sphericalharmonicy` (`sphericalharmonic`, `ylm`), `heaviside` (`heavisidetheta`), `unitstep`, `diracdelta` (`dirac`).
-- **Tetration**: `tet`, `slog` (`ate`), `ssrt` (`sroot`).
+- **Tetration, pentation and zeration**: `tet`, `slog` (`ate`), `ssrt` (`sroot`), `pen`, `plog`, `proot`, `zer` (`hyp0`), `zlog`, `lzer`, `lzinv`.
 - **Algebra**: `simplify`, `expand`, `factor`, `collect`, `together` (`simplifyfraction`), `cancel`, `apart` (`partfrac`), `numer` (`numerator`), `denom` (`denominator`), `subst` (`substitute`, `replace`, `subs`), `coeff` (`coefficient`), `degree` (`polynomialdegree`), `quo` (`quotient`), `rem` (`remainder`), `gcd`, `lcm`, `resultant`, `discriminant`, `roots`, `trigexpand` (`expand_trig`), `trigreduce`, `rewrite_exp` (`toexp`), `N` (`evalf`, `approx`, `numeric`, `vpa`), `rationalize`, `identify`.
 - **Solving**: `solve`, `qsolve` (`quatsolve`), `nsolve` (`vpasolve`), `dsolve`, `rsolve`.
 - **Calculus**: `diff` (`derivative`, `∂`), `D`, `integrate` (`int`, `integral`, `∫`), `nintegrate` (`nint`, `vpaintegral`).

@@ -193,7 +193,7 @@ fn atom_like(e: &Expr) -> bool {
         Expr::Fn(n, a) if &**n == "quat" && a.len() == 4 => !crate::assume::quaternion_mode(),
         Expr::Fn(n, _) => !matches!(
             &**n,
-            "tet" | "factorial" | "factorial2" | "derivative'" | "hold" | "quantity"
+            "tet" | "pen" | "factorial" | "factorial2" | "derivative'" | "hold" | "quantity"
         ),
         Expr::Float(f) => f.v.imag().is_zero() && !f.v.real().is_sign_negative(),
         _ => false,
@@ -477,7 +477,7 @@ fn render(e: &Expr) -> (String, u8) {
                     P_TET,
                 )
             }
-            ("tet", 2) => {
+            ("tet" | "pen", 2) => {
                 let side = |x: &Expr| {
                     if atom_like(x) {
                         show(x, 0)
@@ -485,7 +485,8 @@ fn render(e: &Expr) -> (String, u8) {
                         format!("({x})")
                     }
                 };
-                (format!("{}^^{}", side(&args[0]), side(&args[1])), P_TET)
+                let sign = if &**name == "tet" { "^^" } else { "^^^" };
+                (format!("{}{sign}{}", side(&args[0]), side(&args[1])), P_TET)
             }
             ("derivative'", 1) => {
                 let inner = match &args[0] {

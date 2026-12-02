@@ -145,6 +145,13 @@
 	tet(1, 2, 3)	error: tet takes 2 argument(s), 3 given
 	slog(1, 2, 3)	error: slog takes 2 argument(s), 3 given
 	ssrt(1, 2, 3)	error: ssrt takes 2 argument(s), 3 given
+	pen(1, 2, 3)	error: pen takes 2 argument(s), 3 given
+	plog(1, 2, 3)	error: plog takes 2 argument(s), 3 given
+	proot(1, 2, 3)	error: proot takes 2 argument(s), 3 given
+	zer(1, 2, 3)	error: zer takes 2 argument(s), 3 given
+	zlog(1, 2, 3)	error: zlog takes 2 argument(s), 3 given
+	lzer(1, 2, 3, 4)	error: lzer takes 3 argument(s), 4 given
+	lzinv(1, 2, 3, 4)	error: lzinv takes 3 argument(s), 4 given
 	simplify(1, 2)	error: simplify takes 1 argument(s), 2 given
 	expand(1, 2)	error: expand takes 1 argument(s), 2 given
 	factor(1, 2)	error: factor takes 1 argument(s), 2 given

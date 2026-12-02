@@ -117,7 +117,9 @@ pub fn func(name: &str, args: Vec<Expr>) -> Expr {
             .map(|n| ntheory::harmonic(n as u32).into()),
         ("digamma", 1) => digamma(&args[0]),
         ("polygamma", 2) => polygamma(&args[0], &args[1]),
-        ("tet" | "slog" | "ssrt", 2) => tetration::simplify(name, &args[0], &args[1]),
+        ("tet" | "slog" | "ssrt" | "pen" | "plog" | "proot", 2) => {
+            tetration::simplify(name, &args[0], &args[1])
+        }
         _ => number_theory(name, &args).or_else(|| crate::specfn::value(name, &args)),
     };
     done.unwrap_or_else(|| Expr::call(name, args))
@@ -439,6 +441,18 @@ fn rewrite(name: &str, a: &[Expr]) -> Option<Expr> {
         ("log", 1) => f("ln", x()),
         ("log", 2) => div(f("ln", x()), f("ln", a[1].clone())),
         ("log2", 1) => div(f("ln", x()), f("ln", Expr::int(2))),
+        // zeration is the successor of its second operand, and its inverse the predecessor
+        ("zer", 2) => add(vec![a[1].clone(), Expr::one()]),
+        ("zlog", 2) => sub(a[1].clone(), Expr::one()),
+        ("lzer" | "lzinv", 3) => {
+            let power = |k: usize| pow(a[2].clone(), a[k].clone());
+            let inner = if name == "lzer" {
+                add(vec![power(0), power(1)])
+            } else {
+                sub(power(0), power(1))
+            };
+            div(f("ln", inner), f("ln", a[2].clone()))
+        }
         ("log10", 1) => div(f("ln", x()), f("ln", Expr::int(10))),
         ("sec", 1) => powi(f("cos", x()), -1),
         ("csc", 1) => powi(f("sin", x()), -1),

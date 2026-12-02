@@ -1,4 +1,5 @@
-//! Tetration `b^^h`, super-logarithm and super-root.
+//! Tetration `b^^h`, super-logarithm and super-root; pentation `b^^^h`, penta-logarithm and
+//! penta-root.
 //!
 //! Exact rules cover whole heights; every other value comes from the external `tet` program,
 //! called as `tet-line` calls it.
@@ -16,8 +17,11 @@ use std::process::{Command, Stdio};
 pub const PROGRAM: &str = "tet";
 const TOWER_LIMIT: i64 = 64;
 
+/// Whole heights up to which a pentation is written out as tetrations.
+const PENTA_LIMIT: i64 = 8;
+
 pub fn is_tet_fn(name: &str) -> bool {
-    matches!(name, "tet" | "slog" | "ssrt")
+    matches!(name, "tet" | "slog" | "ssrt" | "pen" | "plog" | "proot")
 }
 
 pub fn uses_tet(e: &Expr) -> bool {
@@ -201,6 +205,9 @@ pub fn simplify(name: &str, a: &Expr, b: &Expr) -> Option<Expr> {
             }
             None
         }
+        "pen" => pentation(a, b),
+        "plog" => penta_log(a, b),
+        "proot" => penta_root(a, b),
         _ => {
             if b.is_one() {
                 return Some(a.clone());
@@ -248,11 +255,174 @@ pub fn simplify(name: &str, a: &Expr, b: &Expr) -> Option<Expr> {
     }
 }
 
+/// `b^^^n` for a number `b` and a whole `n` from -2 on: -1, 0, 1, `b`, and then tetrations
+/// of the base, each on top of the last.
+fn penta_tower(b: &Expr, n: i64) -> Option<Expr> {
+    let plain = b.as_num().is_some_and(|b| !b.is_zero() && !b.is_one());
+    match n {
+        -2 => plain.then(Expr::minus_one),
+        -1 => plain.then(Expr::zero),
+        0 => Some(Expr::one()),
+        _ if (1..=PENTA_LIMIT).contains(&n) => {
+            let mut t = b.clone();
+            for _ in 1..n {
+                t = func("tet", vec![b.clone(), t]);
+            }
+            Some(t)
+        }
+        _ => None,
+    }
+}
+
+/// `a^^^b`.
+fn pentation(a: &Expr, b: &Expr) -> Option<Expr> {
+    if b.is_zero() {
+        return Some(Expr::one());
+    }
+    if b.is_one() {
+        return Some(a.clone());
+    }
+    if a.as_num().is_some()
+        && let Some(n) = b.as_i64()
+        && let Some(t) = penta_tower(a, n)
+    {
+        return Some(t);
+    }
+    if let Some(args) = b.fn_args("plog")
+        && args[0] == *a
+    {
+        return Some(args[1].clone());
+    }
+    // a^^^(plog(a, x) + n): n more tetrations (or super-logarithms) of x
+    if let Expr::Add(terms) = b
+        && let [first, second] = &terms[..]
+        && let Some((n, inner)) = match (first.as_i64(), second.as_i64()) {
+            (Some(n), None) => Some((n, second)),
+            (None, Some(n)) => Some((n, first)),
+            _ => None,
+        }
+        && n.unsigned_abs() <= 16
+        && let Some(args) = inner.fn_args("plog")
+        && args[0] == *a
+    {
+        let mut v = args[1].clone();
+        for _ in 0..n.abs() {
+            let step = if n > 0 { "tet" } else { "slog" };
+            v = func(step, vec![a.clone(), v]);
+        }
+        return Some(v);
+    }
+    if let Some(args) = a.fn_args("proot")
+        && args[1] == *b
+    {
+        return Some(args[0].clone());
+    }
+    None
+}
+
+/// `plog(a, b)`: the height `h` with `a^^^h = b`.
+fn penta_log(a: &Expr, b: &Expr) -> Option<Expr> {
+    if a.is_zero() || a.is_one() {
+        return Some(Expr::undefined());
+    }
+    if b.is_one() {
+        return Some(Expr::zero());
+    }
+    if b == a {
+        return Some(Expr::one());
+    }
+    if b.is_zero() {
+        return Some(Expr::minus_one());
+    }
+    if b.is_minus_one() {
+        return Some(Expr::int(-2));
+    }
+    if let Some(args) = b.fn_args("pen")
+        && args[0] == *a
+    {
+        return Some(args[1].clone());
+    }
+    if a.as_num().is_some()
+        && let Some(value) = b.as_num()
+    {
+        for n in 2..=PENTA_LIMIT {
+            let Some(t) = penta_tower(a, n) else { break };
+            let Some(t) = t.as_num() else { break };
+            if t == value {
+                return Some(Expr::int(n));
+            }
+            if t.bits() > value.bits() + 64 {
+                break;
+            }
+        }
+    }
+    if let Some(args) = b.fn_args("tet")
+        && args[0] == *a
+    {
+        let inner = func("plog", vec![a.clone(), args[1].clone()]);
+        if !inner.has_fn("plog") {
+            return Some(add(vec![Expr::one(), inner]));
+        }
+    }
+    None
+}
+
+/// `proot(a, b)`: the base `c` with `c^^^b = a`.
+fn penta_root(a: &Expr, b: &Expr) -> Option<Expr> {
+    if b.is_one() {
+        return Some(a.clone());
+    }
+    if b.is_zero() {
+        return Some(Expr::undefined());
+    }
+    if let Some(args) = a.fn_args("pen")
+        && args[1] == *b
+        && args[0].as_rat().is_some_and(|r| *r > 1)
+    {
+        return Some(args[0].clone());
+    }
+    if let (Some(value), Some(n)) = (a.as_num(), b.as_i64().filter(|n| *n >= 2)) {
+        if value.is_one() {
+            return Some(Expr::one());
+        }
+        if value.is_int() && value.is_positive() {
+            for base in 2..=64 {
+                let t = penta_tower(&Expr::int(base), n)?;
+                let t = t.as_num()?;
+                if t == value {
+                    return Some(Expr::int(base));
+                }
+                if t.re > value.re {
+                    break;
+                }
+            }
+        }
+    }
+    None
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Mode {
     Tet,
     Slog,
     Sroot,
+    Pen,
+    Plog,
+    Proot,
+}
+
+impl Mode {
+    /// The flags of `tet` for the mode, and what its two numbers are.
+    fn flags(self) -> (&'static [&'static str], &'static str) {
+        match self {
+            Mode::Tet => (&["-q"], "base, height"),
+            Mode::Slog => (&["-q", "--slog"], "base, value"),
+            Mode::Sroot => (&["-q", "--sroot"], "value, height"),
+            Mode::Pen => (&["-q", "--pen"], "base, height"),
+            Mode::Plog => (&["-q", "--plog"], "base, value"),
+            Mode::Proot => (&["-q", "--proot"], "value, height"),
+        }
+    }
 }
 
 type Key = (Mode, Expr, Expr, String);
@@ -354,18 +524,9 @@ fn command() -> Command {
 }
 
 fn run_tet(mode: Mode, digits: u32, a: &Complex, b: &Complex) -> Result<Complex, NumErr> {
-    let flags: &[&str] = match mode {
-        Mode::Tet => &["-q"],
-        Mode::Slog => &["-q", "--slog"],
-        Mode::Sroot => &["-q", "--sroot"],
-    };
+    let (flags, what) = mode.flags();
     let d = digits + 8;
     crate::trace::step(|| {
-        let what = match mode {
-            Mode::Tet => "base, height",
-            Mode::Slog => "base, value",
-            Mode::Sroot => "value, height",
-        };
         format!(
             "the program tet is run: tet {} {digits} {} {} {} {} ({what}, each as its real and its imaginary part, for {digits} digits)",
             flags.join(" "),
@@ -545,6 +706,9 @@ fn mode_of(name: &str, args: &[Expr]) -> Option<Mode> {
         ("tet", 2) => Some(Mode::Tet),
         ("slog", 2) => Some(Mode::Slog),
         ("ssrt", 2) => Some(Mode::Sroot),
+        ("pen", 2) => Some(Mode::Pen),
+        ("plog", 2) => Some(Mode::Plog),
+        ("proot", 2) => Some(Mode::Proot),
         _ => None,
     }
 }

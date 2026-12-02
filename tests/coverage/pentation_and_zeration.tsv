@@ -1,0 +1,96 @@
+	2^^^3	65536
+	pen(2, 3)	65536
+	2↑↑↑3	65536
+	3^^^2	7625597484987
+	2^^^2	4
+	2^^^1	2
+	2^^^0	1
+	2^^^-1	0
+	2^^^-2	-1
+	pen(1, 5)	1
+	pen(0, 3)	0
+	pen(0, 2)	1
+	x^^^1	x
+	x^^^0	1
+	x^^^2	x^^^2
+	pen(2, 4)	2^^65536|note: could not run tet: No such file or directory (os error 2); ensure the tet executable is on PATH
+	pen(3, 3)	3^^7625597484987|note: could not run tet: No such file or directory (os error 2); ensure the tet executable is on PATH
+	2^^2^^^2	65536
+	2^^^1^^^5	2
+	-2^^^2	-4
+	(2^^^2)^^2	256
+	2^^^2^2	16
+	a^^^b^^c	(a^^^b)^^c
+	a^^b^^^c	a^^(b^^^c)
+	a^^^-b	a^^^(-b)
+	2*a^^^b	2a^^^b
+	a^^^b^2	(a^^^b)^2
+	(a + 1)^^^(b + 1)	(a + 1)^^^(b + 1)
+	plog(2, 65536)	3
+	plog(2, 4)	2
+	plog(3, 3)	1
+	plog(5, 1)	0
+	plog(5, 0)	-1
+	plog(5, -1)	-2
+	plog(1, 5)	undefined
+	proot(65536, 3)	2
+	proot(4, 2)	2
+	proot(7625597484987, 2)	3
+	proot(x, 1)	x
+	proot(x, 0)	undefined
+	proot(1, 2)	1
+	pen(b, plog(b, x))	x
+	plog(b, pen(b, h))	h
+	pen(proot(z, h), h)	z
+	proot(pen(3, h), h)	3
+	pen(b, plog(b, x) + 1)	b^^x
+	pen(b, plog(b, x) + 2)	b^^(b^^x)
+	pen(b, plog(b, x) - 1)	slog(b, x)
+	plog(2, 2^^65536)	4
+	2^^^x = 65536	x = 3
+	x^^^3 = 65536	x = 2
+	x^^^2 = 4	x = 2
+	plog(2, x) = 3	x = 65536
+	proot(x, 2) = 3	x = 7625597484987
+	2^^^x = 5	x = plog(2, 5)|note: could not run tet: No such file or directory (os error 2); ensure the tet executable is on PATH
+	x^^^(1/2) = 2	x = proot(2, 1/2)|note: could not run tet: No such file or directory (os error 2); ensure the tet executable is on PATH
+	iterate(2^^x, x, 1/2)	2^^^(plog(2, x) + 1/2)
+	iterate(2^^x, x, 2)	2^^(2^^x)
+	iterate(2^^x, x, 1)	2^^x
+	iterate(2^^x, x, 0)	x
+	iterate(e^^x, x, i)	e^^^(plog(e, x) + i)
+	iterate(b^^x, x, t)	b^^^(t + plog(b, x))
+	2∘3	4
+	3∘2	3
+	zer(2, 3)	4
+	hyp0(2, 3)	4
+	a∘b	b + 1
+	zer(a, b)	b + 1
+	zlog(a, c)	c - 1
+	zlog(a, a∘b)	b
+	a∘zlog(a, c)	c
+	1∘2+3	6
+	1∘2∘3	4
+	2*3∘4*5	21
+	(1∘2)*3	9
+	(2+3i)∘(4-5i)	5 - 5i
+	a∘b = 7	b = 6
+	3 + (4 + 1) = 3∘(3 + 4)	true
+	diff(a∘x^2, x)	2x
+	lzer(3, 3, 2)	4
+	lzer(3, 3, sqrt(2))	5
+	lzer(3, 3, 1/2)	2
+	lzer(5, 5, 4)	11/2|  ~ 5.5
+	lzer(x, y, b)	ln(b^x + b^y)/ln(b)
+	lzinv(x, y, b)	ln(b^x - b^y)/ln(b)
+	lzinv(4, 3, 2)	3
+	lzinv(2, 3, 1/2)	3
+	lzinv(3, 4, 2)	3 + i*pi/ln(2)|  ~ 3 + 4.5323601418271938096276829457167i
+	lzer(2, 3, e)	ln(e^2 + e^3)|  ~ 3.3132616875182228340489954949679
+	lzer(1, 2, 3) + 5 - lzer(6, 7, 3)	0
+	lzer(lzer(1, 2, 3), 4, 3) - lzer(1, lzer(2, 4, 3), 3)	0
+	lzer(2, 3, 5) - lzer(3, 2, 5)	0
+	lzer(x, 3, 2) = 5	x = 3 + ln(3)/ln(2) + 2i*k*pi/ln(2), k is an integer
+	diff(lzer(x, y, e), x)	e^x/(e^x + e^y)
+	2^^^^3	error: expected a number, a name or `(`, found `^` at position 5
+	∘x	error: expected a number, a name or `(`, found `∘` at position 1

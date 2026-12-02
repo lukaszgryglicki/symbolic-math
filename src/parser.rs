@@ -78,6 +78,7 @@ fn op1(ch: char) -> Option<&'static str> {
         '|' => "|",
         '%' => "%",
         '°' => "°",
+        '∘' => "∘",
         '⌊' => "⌊",
         '⌋' => "⌋",
         '⌈' => "⌈",
@@ -359,6 +360,7 @@ fn tokenize(src: &str, radix: u32) -> Result<Vec<(Tok, usize)>, String> {
         if let Some(op) = match &chars[i..chars.len().min(i + 3)] {
             ['+', '/', '-'] => Some("±"),
             ['-', '/', '+'] => Some("∓"),
+            ['^', '^', '^'] | ['↑', '↑', '↑'] => Some("^^^"),
             _ => None,
         } {
             out.push((Tok::Op(op), start));
@@ -762,15 +764,25 @@ impl Parser<'_> {
 
     /// `a:b` and `a:step:b`: the numbers from a to b.
     fn span(&mut self) -> Res {
-        let first = self.sum()?;
+        let first = self.zeration()?;
         if !self.eat(":") {
             return Ok(first);
         }
-        let mut parts = vec![first, self.sum()?];
+        let mut parts = vec![first, self.zeration()?];
         if self.eat(":") {
-            parts.push(self.sum()?);
+            parts.push(self.zeration()?);
         }
         Ok(Expr::call("colon", parts))
+    }
+
+    /// `a∘b`, zeration: it binds less than a sum and groups from the left.
+    fn zeration(&mut self) -> Res {
+        let mut left = self.sum()?;
+        while self.eat("∘") {
+            let right = self.sum()?;
+            left = Expr::call("zer", vec![left, right]);
+        }
+        Ok(left)
     }
 
     fn relation(&mut self) -> Res {
@@ -1009,7 +1021,7 @@ impl Parser<'_> {
     }
 
     fn tetration(&mut self) -> Res {
-        let base = self.postfix()?;
+        let base = self.pentation()?;
         if self.eat("^^") {
             let negative = self.eat("-");
             if !negative {
@@ -1018,6 +1030,23 @@ impl Parser<'_> {
             let height = self.tetration()?;
             return Ok(Expr::call(
                 "tet",
+                vec![base, if negative { raw_neg(height) } else { height }],
+            ));
+        }
+        Ok(base)
+    }
+
+    /// `b^^^h`, pentation: it binds more than `^^` and groups from the right.
+    fn pentation(&mut self) -> Res {
+        let base = self.postfix()?;
+        if self.eat("^^^") {
+            let negative = self.eat("-");
+            if !negative {
+                self.eat("+");
+            }
+            let height = self.pentation()?;
+            return Ok(Expr::call(
+                "pen",
                 vec![base, if negative { raw_neg(height) } else { height }],
             ));
         }

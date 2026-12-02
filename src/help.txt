@@ -239,6 +239,18 @@ Tetration (runs the tet program for heights that are not whole):
   'save_jxl("tetration.jxl", plot4d(sqrt(2)^^z, z, 2), width = 12, height = 12, frames = 4)'
       # as a file; jxls/ has large ones
 
+Pentation and zeration (pentation runs the tet program for heights that are not whole):
+  '2^^^3' 'pen(2, 3)' '2↑↑↑3' '3^^^2' '2^^^x = 65536' 'x^^^3 = 65536'
+      # whole heights: b^^^(h+1) = b^^(b^^^h), towers of tetrations
+  'e^^^(1/2)' 'pen(2, 2.5)' 'plog(2, 65536)' 'plog(2, 100)' 'proot(65536, 3)' '2^^^x = 5'
+      # pen, its height, its base: real bases above 1
+  'iterate(2^^x, x, 1/2)' 'iterate(e^^x, x, i)' 'iterate(2^^x, x, 1/2, 1)'
+      # a part of a step of tetration is a pentation
+  '2∘3' 'zer(a, b)' 'zlog(a, c)' 'a∘b = 7' '1∘2 + 3'
+      # zeration, the operation before addition: the successor of the second operand
+  'lzer(2, 3, e)' 'lzer(3, 3, 2)' 'lzinv(3, 4, 2)' 'lzer(x, 3, 2) = 5'
+      # logarithmic zeration log(b^x + b^y, b), an operation of three operands, and its inverse
+
 Special functions:
   'gamma(5)' 'gamma(1/2)' 'lgamma(10)' 'factorial(5)' 'factorial2(7)' 'binomial(10, 3)' 'beta(2, 3)'
   'gamma(n + 2)/gamma(n)' 'gamma(x)*gamma(1 - x)' '(n + 1)!/n!'  # quotients and reflection
