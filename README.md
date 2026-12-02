@@ -3289,7 +3289,13 @@ here (`2^^^3 = 2^^4 = 65536`; `2^^^4` is `2^^65536`, beyond every range of numbe
 value is asked of the `tet` program, run as `tet -q --pen|--plog|--proot <digits> <re> <im> <re>
 <im>`: it has them for real bases above 1 and any complex height, where pentation is the
 regular iteration of `b^^x` at its real fixed point between -2 and -1 (the value that `b^^^h`
-runs into as the height falls), and is an error with the words of `tet` for other bases.
+runs into as the height falls). Since December 2026 it has them for many other bases too, by
+the same rule at the fixed point that their tower runs into: the complex bases outside the
+Shell-Thron region (half a minute to minutes each), the negative bases but -1, the real bases
+from 0.15 to 1 (`(1/2)^^^(1/2)` is `0.6344 + 0.1228i`) and the bases inside that region next to
+the real axis; `proot` of a complex value or at a complex height is a search among the complex
+bases. For the bases that have no such pentation (0, 1, -1, `e^(-e)`, `i`) the answer is an
+error with the words of `tet`, whose `--help` has the table of what every mode takes.
 
 ```
 $ symbolic-math '2^^^3' '2^^^x=65536' 'x^^^3=65536' 'plog(2, 65536)' '2^^^4'

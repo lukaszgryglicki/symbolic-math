@@ -185,6 +185,9 @@ Derivatives, integrals, limits, series and sums:
       # several variables, numeric integrals
   'limit(sin(x)/x, x, 0)' 'limit((1 + 1/n)^n, n, inf)'
   'limit(1/x, x, 0, +)' 'limit(abs(x)/x, x -> 0-)'
+  'limit(ln(b^x + b^y)/ln(b), b, inf)' 'limit(floor(x)/x, x, inf)' 'limit(sin(x)/x, x, inf)'
+      # the largest exponent leads: max(re(x), re(y)); what stays bounded beside what goes to 0
+  -r 'limit(ln(b^x + b^y)/ln(b), b, inf)'  # with real symbols: max(x, y)
   'series(e^x, x, 0, 5)' 'series(ln(x), x, 1, 3)' 'seriescoeff(tan(x), x, 7)' 'pade(e^x, x, 2, 2)'
   'sum(1/k^2, k, 1, inf)' 'sum(k^2, k, 1, n)' 'sum(x^k/k!, k, 0, inf)' '∑(1/2^k, k, 0, ∞)'  # sums
   'product(k, k, 1, 5)' 'product((k + 1)/k, k, 1, n)'
@@ -243,7 +246,11 @@ Pentation and zeration (pentation runs the tet program for heights that are not 
   '2^^^3' 'pen(2, 3)' '2↑↑↑3' '3^^^2' '2^^^x = 65536' 'x^^^3 = 65536'
       # whole heights: b^^^(h+1) = b^^(b^^^h), towers of tetrations
   'e^^^(1/2)' 'pen(2, 2.5)' 'plog(2, 65536)' 'plog(2, 100)' 'proot(65536, 3)' '2^^^x = 5'
-      # pen, its height, its base: real bases above 1
+      # pen, its height, its base: real bases above 1 in about a second
+  '(1/2)^^^(1/2)' 'pen(1.2 + 0.3i, 1/2)' 'proot(pen(1.5 + i/2, 2), 2)'
+  'plog(1.2 + 0.3i, pen(1.2 + 0.3i, 1/4 + i/2))'
+      # other bases (tet --help has the table): real ones from 0.15 to 1, negative ones but -1,
+      # complex ones next to the real axis (seconds) and outside the Shell-Thron region (minutes)
   'iterate(2^^x, x, 1/2)' 'iterate(e^^x, x, i)' 'iterate(2^^x, x, 1/2, 1)'
       # a part of a step of tetration is a pentation
   '2∘3' 'zer(a, b)' 'zlog(a, c)' 'a∘b = 7' '1∘2 + 3'
