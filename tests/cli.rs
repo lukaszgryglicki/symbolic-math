@@ -353,6 +353,65 @@ const CALCULUS_AND_REAL_LINE: &[(&str, &str)] = &[
     ),
     (r"limit((1+a/x)^x, x, inf)", r"e^a"),
     (r"limit(tan(x)/x, x -> 0)", r"1"),
+    // A part without a value at the point is not made to vanish by what stands around it:
+    // 0*sin(inf), ln(inf^x)/inf and floor(inf)/inf are no 0.
+    (r"limit(ln(b^x + b^y)/ln(b), b, inf)", r"max(re(x), re(y))"),
+    (
+        r"assume(x, real); assume(y, real); limit(ln(b^x + b^y)/ln(b), b, inf)",
+        r"true|true|max(x, y)",
+    ),
+    (
+        r"limit(ln(2b^x + 3b^y + b^z)/ln(b), b, inf)",
+        r"max(re(x), re(y), re(z))",
+    ),
+    (r"limit(ln(b^x)/ln(b), b, inf)", r"re(x)"),
+    (r"limit(ln(b^(2+i) + b)/ln(b), b, inf)", r"2"),
+    (
+        r"limit(ln(b^(2+i) + b^2)/ln(b), b, inf)",
+        r"error: no limit found for ln(b^2*(b^i + 1))/ln(b) as b -> inf",
+    ),
+    (r"limit(ln(2b^3 + b^2)/ln(b), b, 0, +)", r"2"),
+    (
+        r"limit(ln(b^x - b^y)/ln(b), b, inf)",
+        r"error: no limit found for ln(b^x - b^y)/ln(b) as b -> inf",
+    ),
+    (r"limit(floor(x)/x, x, inf)", r"1"),
+    (r"limit(x*floor(1/x), x, 0)", r"1"),
+    (
+        r"limit(x - floor(x), x, inf)",
+        r"error: no limit found for x - floor(x) as x -> inf",
+    ),
+    (
+        r"limit(sin(pi*x), x, inf)",
+        r"error: no limit found for sin(pi*x) as x -> inf",
+    ),
+    (
+        r"limit((a^x + c^x)^(1/x), x, inf)",
+        r"error: no limit found for (a^x + c^x)^(1/x) as x -> inf",
+    ),
+    (
+        r"limit(ln(e^(a*x) + e^(c*x))/x, x, inf)",
+        r"error: no limit found for ln(e^(a*x) + e^(c*x))/x as x -> inf",
+    ),
+    // what stays bounded beside what goes to 0
+    (r"limit(sin(x)/x, x, inf)", r"0"),
+    (r"limit(sin(x)^2/x, x, inf)", r"0"),
+    (r"limit(cos(x)/x^2, x, inf)", r"0"),
+    (r"limit(sin(x)/ln(x), x, inf)", r"0"),
+    (r"limit(1 + sin(x)*cos(x)/x, x, inf)", r"1"),
+    (
+        r"limit(sin(a*x)/x, x, inf)",
+        r"error: no limit found for sin(a*x)/x as x -> inf",
+    ),
+    (r"assume(a, real); limit(sin(a*x)/x, x, inf)", r"true|0"),
+    // 0^x is 0 only where the real part of x is positive
+    (r"0^x + 0^y", r"0^x + 0^y"),
+    (r"0^x - 0^x", r"0"),
+    // a derivative that is not known has no value at a point
+    (
+        r"series(zeta(x), x, 2, 2)",
+        r"error: no series found for zeta(x) at x = 2",
+    ),
     (
         r"series(sin(x), x, 0, 7)",
         r"x - x^3/6 + x^5/120 - x^7/5040 + O(x^8)",

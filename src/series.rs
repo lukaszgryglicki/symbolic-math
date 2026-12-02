@@ -203,6 +203,11 @@ impl Series {
         let mut factorial = Rat::from(1);
         let valuation = u.clone().trim().lo.max(1);
         for k in 0..=(total.c.len() as i64 / valuation) {
+            // A derivative that is not known stays a `diff` of the function, and the point
+            // put into that is no value of it.
+            if derivative.has_fn("diff") {
+                return None;
+            }
             let value = simplify::simplify(&subst(&derivative, &z, &s0));
             if value.any(&|x| x.is_infinite()) {
                 return None;

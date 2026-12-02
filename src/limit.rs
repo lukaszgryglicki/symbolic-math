@@ -20,6 +20,12 @@ pub enum Dir {
 
 const T: &str = "#t";
 
+thread_local! {
+    /// Whether a factor that only stays bounded was met on the way to a limit. Two values of
+    /// such a function tell no trend, so what was found is not held against them.
+    static SWINGS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 fn settled(v: &Expr) -> bool {
     if v.is_inf() || v.is_neg_inf() || v.is_zoo() {
         return true;
@@ -29,6 +35,141 @@ fn settled(v: &Expr) -> bool {
 
 fn signed_inf(s: i32) -> Expr {
     if s < 0 { Expr::neg_inf() } else { Expr::inf() }
+}
+
+/// The value of `f` with the symbol `var` put to `point`, where every part of `f` has one.
+/// A part that keeps an infinity inside itself has none (`inf^x`, `sin(inf)`, `floor(inf)`),
+/// and neither has a power of 0 whose exponent is no number. What stands around such a part
+/// must not make it go away: `0*sin(inf)` and `ln(inf^x)/inf` are no 0, `floor(inf)^0` is no 1.
+fn value_at(f: &Expr, var: &str, point: &Expr) -> Option<Expr> {
+    if !f.has_sym(var) {
+        return Some(f.clone());
+    }
+    let part = |e: &Expr| value_at(e, var, point);
+    let parts = |es: &[Expr]| es.iter().map(part).collect::<Option<Vec<Expr>>>();
+    let put = match f {
+        Expr::Sym(_) => point.clone(),
+        Expr::Add(terms) => add(parts(terms)?),
+        Expr::Mul(factors) => mul(parts(factors)?),
+        Expr::Pow(b, e) => pow(part(b)?, part(e)?),
+        // (what binds a variable of its own is put together as a whole)
+        Expr::Fn(name, args) if !BINDERS.contains(&&**name) => {
+            crate::funcs::func(name, parts(args)?)
+        }
+        other => subst(other, &Expr::sym(var), point),
+    };
+    let value = simplify(&put);
+    let whole = settled(&value)
+        && !value.is_undefined()
+        && !value.any(&|x| matches!(x, Expr::Pow(b, p) if b.is_zero() && !p.is_number()));
+    whole.then_some(value)
+}
+
+/// Functions with a variable of their own among their arguments.
+const BINDERS: &[&str] = &[
+    "diff",
+    "integrate",
+    "sum",
+    "product",
+    "limit",
+    "series",
+    "taylor",
+    "subst",
+    "solve",
+];
+
+/// Whether the expression stays bounded as `t -> 0+`, whatever it does there: a sine or a
+/// cosine of something real, and the sums, products and whole powers of such.
+fn bounded(e: &Expr) -> bool {
+    if !e.has_sym(T) {
+        return !e.any(&|x| x.is_infinite());
+    }
+    match e {
+        Expr::Fn(n, a) if a.len() == 1 => {
+            matches!(
+                &**n,
+                "sin" | "cos" | "tanh" | "atan" | "erf" | "frac" | "sign"
+            ) && assume::is_real(&a[0])
+        }
+        Expr::Add(a) | Expr::Mul(a) => a.iter().all(bounded),
+        Expr::Pow(b, p) => bounded(b) && p.as_int().is_some_and(|n| *n > 0),
+        _ => false,
+    }
+}
+
+/// The exponent `p` of a product `c t^p` with a positive `c` that is free of `t`.
+fn monomial(e: &Expr) -> Option<Expr> {
+    if !e.has_sym(T) {
+        return assume::is_positive(e).then(Expr::zero);
+    }
+    match e {
+        Expr::Sym(_) => Some(Expr::one()),
+        Expr::Mul(factors) => {
+            let parts: Option<Vec<Expr>> = factors.iter().map(monomial).collect();
+            Some(simplify(&add(parts?)))
+        }
+        Expr::Pow(b, p) if !p.has_sym(T) => {
+            let inner = monomial(b)?;
+            Some(simplify(&mul(vec![inner, (**p).clone()])))
+        }
+        _ => None,
+    }
+}
+
+/// The limit of `scale ln(s)/ln(t)` as `t -> 0+` for a sum `s` of terms `c t^p` with positive
+/// `c`, and a `scale` that is free of `t`. The term with the lowest real part of `p` leads the
+/// sum (no two terms can cancel), and of its logarithm `p ln(t) + ln(c)`, taken by its
+/// principal value, the real part alone grows with `ln(t)`: the limit is that lowest real
+/// part. With a negative `scale` it is written with the largest of the exponents of `1/t`, as
+/// the limit of `ln(b^x + b^y)/ln(b)` at infinity is `max(re(x), re(y))`: `max(x, y)` for real
+/// `x` and `y`. Exponents that are numbers are compared; two equal real parts leave no limit.
+fn leading_exponent(s: &Expr, scale: &Expr) -> Option<Expr> {
+    let terms: Vec<Expr> = match s {
+        Expr::Add(terms) => terms.to_vec(),
+        other => vec![other.clone()],
+    };
+    let re = |p: &Expr| simplify(&crate::funcs::func("re", vec![p.clone()]));
+    let mut exponents: Vec<Expr> = Vec::new();
+    for term in &terms {
+        let p = monomial(term)?;
+        if !exponents.contains(&p) {
+            exponents.push(p);
+        }
+    }
+    if exponents.len() == 1 {
+        return Some(simplify(&mul(vec![scale.clone(), re(&exponents[0])])));
+    }
+    if exponents.iter().all(Expr::is_const) {
+        let mut lowest: Option<(Float, &Expr)> = None;
+        let mut tie = false;
+        for p in &exponents {
+            let size = Float::with_val(256, numeric::evalf(p, 256).ok()?.real());
+            match &lowest {
+                Some((least, _)) if size == *least => tie = true,
+                Some((least, _)) if size > *least => {}
+                _ => {
+                    lowest = Some((size, p));
+                    tie = false;
+                }
+            }
+        }
+        let (_, p) = lowest.filter(|_| !tie)?;
+        return Some(simplify(&mul(vec![scale.clone(), re(p)])));
+    }
+    let flip = numeric::sign(scale).is_some_and(|s| s < 0);
+    let (name, factor) = if flip {
+        ("max", neg(scale.clone()))
+    } else {
+        ("min", scale.clone())
+    };
+    let named: Vec<Expr> = exponents
+        .iter()
+        .map(|p| re(&if flip { neg(p.clone()) } else { p.clone() }))
+        .collect();
+    Some(simplify(&mul(vec![
+        factor,
+        crate::funcs::func(name, named),
+    ])))
 }
 
 /// Limit of the leading term `c t^p` (with `c` a polynomial in `ln t`) as `t -> 0+`.
@@ -59,11 +200,12 @@ fn leading(c: &Expr, lo: i64) -> Option<Expr> {
 }
 
 fn numeric_at(g: &Expr, k: u32, prec: u32) -> Option<Complex> {
+    numeric_near(g, Float::with_val(prec, 1) >> k, prec)
+}
+
+fn numeric_near(g: &Expr, t: Float, prec: u32) -> Option<Complex> {
     let mut env = Env::new();
-    env.insert(
-        Rc::from(T),
-        Complex::with_val(prec, Float::with_val(prec, 1) >> k),
-    );
+    env.insert(Rc::from(T), Complex::with_val(prec, t));
     numeric::evalf_env(g, prec, &env).ok()
 }
 
@@ -97,9 +239,7 @@ fn right_limit(g: &Expr, depth: u32) -> Option<Expr> {
 
 fn right_limit_rules(g: &Expr, depth: u32) -> Option<Expr> {
     use crate::trace::step;
-    let t = Expr::sym(T);
-    let direct = simplify(&subst(g, &t, &Expr::zero()));
-    if settled(&direct) && !direct.is_infinite() {
+    if let Some(direct) = value_at(g, T, &Expr::zero()).filter(|v| !v.is_infinite()) {
         step(|| format!("{g} has a value at t = 0: {direct}"));
         return Some(direct);
     }
@@ -127,6 +267,33 @@ fn right_limit_rules(g: &Expr, depth: u32) -> Option<Expr> {
         }
     }
     if depth < 6 {
+        // ln(sum of c t^p)/ln(t): the term of the lowest power leads the sum
+        if let Expr::Mul(factors) = g {
+            let log_t = |f: &Expr| {
+                matches!(f, Expr::Pow(b, p) if p.is_minus_one()
+                    && b.fn_arg("ln").is_some_and(|a| a.is_sym(T)))
+            };
+            let log_sum = |f: &Expr| f.fn_arg("ln").is_some_and(|a| a.has_sym(T));
+            let others: Vec<Expr> = factors
+                .iter()
+                .filter(|f| !log_t(f) && !log_sum(f))
+                .cloned()
+                .collect();
+            let sums: Vec<&Expr> = factors.iter().filter(|f| log_sum(f)).collect();
+            if let [sum] = sums[..]
+                && factors.iter().filter(|f| log_t(f)).count() == 1
+                && others.iter().all(|f| !f.has_sym(T))
+                && let Some(inside) = sum.fn_arg("ln")
+                && let Some(v) = leading_exponent(inside, &simplify(&mul(others)))
+            {
+                step(|| {
+                    format!(
+                        "{g}: the logarithm of a sum of powers of t with positive factors over ln(t): the term of the lowest power leads the sum, and its exponent is what is left, {v}"
+                    )
+                });
+                return Some(v);
+            }
+        }
         if let Expr::Pow(b, e) = g
             && !b.has_sym(T)
         {
@@ -247,6 +414,33 @@ fn right_limit_rules(g: &Expr, depth: u32) -> Option<Expr> {
                 });
                 return Some(Expr::zero());
             }
+            // what stays bounded beside what goes to 0
+            let (still, moving): (Vec<Expr>, Vec<Expr>) = factors
+                .iter()
+                .cloned()
+                .partition(|f| f.has_sym(T) && bounded(f));
+            if !still.is_empty()
+                && !moving.is_empty()
+                && right_limit(&simplify(&mul(moving)), depth + 1).is_some_and(|l| l.is_zero())
+            {
+                SWINGS.set(true);
+                step(|| {
+                    format!(
+                        "{g}: {} bounded, and what stands beside it goes to 0: 0",
+                        match &still[..] {
+                            [one] => format!("{one} stays"),
+                            many => format!(
+                                "{} stay",
+                                many.iter()
+                                    .map(|f| f.to_string())
+                                    .collect::<Vec<_>>()
+                                    .join(" and ")
+                            ),
+                        }
+                    )
+                });
+                return Some(Expr::zero());
+            }
             let parts: Option<Vec<Expr>> =
                 factors.iter().map(|x| right_limit(x, depth + 1)).collect();
             if let Some(parts) = parts {
@@ -309,7 +503,15 @@ fn numeric_limit(g: &Expr) -> Option<Expr> {
     );
     let scale = size(v[3].clone()) + 1u32;
     let tiny = Float::with_val(64, &scale >> (numeric::bits_for(digits) + 8));
-    if d3 <= tiny && d2 <= Float::with_val(64, &d1 + &tiny) {
+    // The powers of 2 are special points of what steps or repeats (floor(1/t) and
+    // sin(pi/t) are whole numbers and 0 at all of them): a point that is none must agree.
+    let aside = Float::with_val(prec, 5).cbrt().recip() >> 240u32;
+    let agrees = |settled: &Complex| {
+        numeric_near(g, aside.clone(), prec).is_some_and(|other| {
+            size(Complex::with_val(prec, &other - settled)) <= Float::with_val(64, &tiny * 256u32)
+        })
+    };
+    if d3 <= tiny && d2 <= Float::with_val(64, &d1 + &tiny) && agrees(&v[3]) {
         crate::trace::step(|| {
             format!(
                 "no rule gives the limit: the values at t = 2^-60, 2^-120, 2^-180 and 2^-240 settle to {digits} digits"
@@ -350,8 +552,9 @@ fn one_sided(f: &Expr, var: &str, point: &Expr, right: bool) -> Option<(Expr, bo
         )
     });
     let _nest = crate::trace::nest();
+    SWINGS.set(false);
     let found = right_limit(&g, 0)
-        .filter(|v| plausible(&g, v))
+        .filter(|v| SWINGS.get() || plausible(&g, v))
         .map(|v| (v, false));
     let result = found.or_else(|| numeric_limit(&g).map(|v| (v, true)));
     assume::clear(T);
@@ -376,10 +579,9 @@ pub fn limit(f: &Expr, var: &str, point: &Expr, dir: Dir) -> Result<(Expr, bool)
     let _nest = crate::trace::nest();
     if !infinite {
         // a point where the function is defined and nothing degenerates
-        let direct = simplify(&subst(&f, &Expr::sym(var), point));
-        let regular = !direct.any(&|x| x.is_infinite())
-            && !f.any(&|x| matches!(x, Expr::Fn(n, _) if matches!(&**n, "floor" | "ceil" | "round" | "trunc" | "frac" | "sign" | "abs" | "arg")));
-        if regular {
+        let direct = value_at(&f, var, point).filter(|v| !v.any(&|x| x.is_infinite()));
+        let steps = f.any(&|x| matches!(x, Expr::Fn(n, _) if matches!(&**n, "floor" | "ceil" | "round" | "trunc" | "frac" | "sign" | "abs" | "arg")));
+        if let Some(direct) = direct.filter(|_| !steps) {
             crate::trace::step(|| {
                 format!(
                     "the function has a value at {var} = {point}, where nothing of it breaks down: {direct}"
@@ -393,12 +595,9 @@ pub fn limit(f: &Expr, var: &str, point: &Expr, dir: Dir) -> Result<(Expr, bool)
             )
         });
     }
-    if infinite {
-        let direct = simplify(&subst(&f, &Expr::sym(var), point));
-        if settled(&direct) && !direct.is_undefined() {
-            crate::trace::step(|| format!("with {var} = {point} every part has a value: {direct}"));
-            return Ok((direct, false));
-        }
+    if infinite && let Some(direct) = value_at(&f, var, point) {
+        crate::trace::step(|| format!("with {var} = {point} every part has a value: {direct}"));
+        return Ok((direct, false));
     }
     let fail = || format!("no limit found for {f} as {var} -> {point}");
     if infinite || dir != Dir::Both {

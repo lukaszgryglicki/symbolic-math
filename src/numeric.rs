@@ -1317,6 +1317,11 @@ pub fn is_zero_identity(e: &Expr) -> Option<bool> {
     if vars.is_empty() {
         return is_zero_const(e);
     }
+    // 0^x is 0 only where the real part of x is positive, and has no value elsewhere: the
+    // points with such an x, the only ones that give a number, tell nothing of the others
+    if e.any(&|x| matches!(x, Expr::Pow(base, power) if base.is_zero() && !power.is_const())) {
+        return None;
+    }
     let pieces = e.any(&|x| match x {
         Expr::Fn(n, _) => PIECES.contains(&&**n),
         Expr::Rel(..) | Expr::Bool(_) => true,
